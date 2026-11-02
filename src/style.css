@@ -182,6 +182,20 @@ body.playing .jump-details { display: none; }
   text-shadow: -1px -1px 0 var(--speed-outline), 1px -1px 0 var(--speed-outline), -1px 1px 0 var(--speed-outline), 1px 1px 0 var(--speed-outline), 0 1px 3px var(--speed-outline);
   pointer-events: none; white-space: nowrap;
 }
+/* Strafe keys with the mouse direction above the crosshair, outlined like the speed readout. */
+.strafe-sync {
+  --sync-outline: #000;
+  position: fixed; left: 50%; top: calc(50% - var(--hud-strafe-offset)); transform: translate(-50%, -100%);
+  display: flex; align-items: baseline; gap: var(--space-xs);
+  color: var(--hud-speed-color); font: var(--weight-ui-heavy) var(--hud-speed-size)/1 var(--font-ui);
+  text-shadow: -1px -1px 0 var(--sync-outline), 1px -1px 0 var(--sync-outline), -1px 1px 0 var(--sync-outline), 1px 1px 0 var(--sync-outline), 0 1px 3px var(--sync-outline);
+  pointer-events: none; white-space: nowrap;
+}
+.strafe-sync span { opacity: .35; }
+.strafe-sync[data-keys*=a] [data-strafe=a], .strafe-sync[data-keys*=d] [data-strafe=d],
+.strafe-sync[data-turn=left] [data-strafe=left], .strafe-sync[data-turn=right] [data-strafe=right] { opacity: 1; }
+.strafe-sync[data-sync=synced] { color: var(--success); }
+.strafe-sync[data-sync=crossed] { color: var(--error); }
 .spectate-banner { position: fixed; left: 50%; top: var(--space-l); transform: translateX(-50%); padding: var(--space-xs) var(--space-s); background: var(--neutral-2); border-radius: var(--radius-s); box-shadow: var(--border-shadow-s), var(--shadow-s); color: var(--neutral-7); font: var(--weight-ui-regular) var(--size-xs)/var(--line-xs) var(--font-ui); white-space: nowrap; pointer-events: none; }
 .spectate-banner b { color: var(--neutral-10); font-weight: var(--weight-ui-medium); }
 .spectate-banner kbd { margin: 0 var(--space-xxs) 0 var(--space-xs); }

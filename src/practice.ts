@@ -2,6 +2,11 @@ import { createMap, type Vec } from './physics.ts';
 import type { ImportedMap, Lane } from './maps.ts';
 
 export const CONCRETE_GAP = 240;
+/** Whether the held strafe key matches the mouse direction: D with the mouse moving right is synced. */
+export function strafeSync(side: number, turn: number): 'synced' | 'crossed' | null {
+  if (!side || !turn) return null;
+  return Math.sign(side) === Math.sign(turn) ? 'synced' : 'crossed';
+}
 export type Position = { position: Vec; yaw: number; pitch: number };
 export function mapEntry(map: ImportedMap | null): Position {
   return map ? { position: { ...map.entry.position }, yaw: map.entry.yaw, pitch: 0 }

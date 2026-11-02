@@ -3,7 +3,7 @@ import { createIcons, Play, Maximize, Minimize, ArrowLeftRight, X } from 'lucide
 import { Movement, speed, type Result, type Vec } from './physics';
 import { World } from './world';
 import { maps, loadMap, type MapId, type ImportedMap } from './maps';
-import { mapEntry, mapLanes, blockAt, belowMap, CONCRETE_GAP, type Position } from './practice';
+import { mapEntry, mapLanes, blockAt, belowMap, strafeSync, CONCRETE_GAP, type Position } from './practice';
 import { Sounds } from './sounds';
 import { soundTiers, jumpSound, type Sound } from './sound-tiers';
 import { readHistory, readBests, saveBest, sameCategory, type Entry } from './history';
@@ -93,6 +93,7 @@ app.innerHTML = `
     </div>
   <div id="hud" hidden>
     <div id="crosshair" class="cs-crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="strafe-sync" class="strafe-sync" aria-hidden="true"><span data-strafe="left">◀</span><span data-strafe="a">A</span><span data-strafe="d">D</span><span data-strafe="right">▶</span></div>
     <div id="crosshair-speed" class="crosshair-speed" aria-hidden="true"><span id="crosshair-speed-now">0.00</span><span id="crosshair-speed-pre"></span></div>
     <div id="spectate-banner" class="spectate-banner" hidden></div>
     <div id="info-panel" class="info-panel" aria-live="off"><div id="info-speed">Speed: <b id="speed">0</b> <span id="takeoff-speed"></span></div><div id="info-keys">Keys: <span id="keys">_ _ _ _ _ _</span></div><div id="info-pb" class="hud-pb" hidden></div></div>
@@ -143,6 +144,8 @@ const commands = new Commands(settings.bindings);
 const playGuard = new PlayGuard(window, (navigator as Navigator & { keyboard?: { lock: (keys: string[]) => Promise<void>; unlock: () => void } }).keyboard);
 const controls = commands.live;
 const recorder = new JumpRecorder();
+const MOUSE_TURN_MS = 60;
+let mouseTurn = 0, mouseTurnAt = -Infinity;
 let yaw = 0, pitch = 0, locked = false, started = false, settingsPreview = false, jumpUsedLJ = false;
 // The room player being watched in first person; local movement is paused meanwhile.
 let spectating: string | null = null;
@@ -235,7 +238,7 @@ function updateSession() {
 function layoutHud() {
   const { hud } = settings, bottom = hud.speed === 'bottom' || hud.speed === 'both';
   $('crosshair-speed').hidden = !(hud.speed === 'crosshair' || hud.speed === 'both');
-  $('info-speed').hidden = !bottom; $('info-keys').hidden = !hud.keys;
+  $('info-speed').hidden = !bottom; $('info-keys').hidden = !hud.keys; $('strafe-sync').hidden = !hud.strafes;
   $('info-panel').hidden = !bottom && !hud.keys && $('info-pb').hidden;
   document.querySelectorAll<HTMLElement>('[data-hint]').forEach(hint => hint.hidden = !hud.hints);
   $('menu-hint').hidden = !hud.menuHint;
@@ -398,6 +401,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('pointerlockerror', lockFailed);
 document.addEventListener('mousemove', event => { if (locked && !spectating) {
+  if (event.movementX) { mouseTurn = Math.sign(event.movementX); mouseTurnAt = performance.now(); }
   yaw += event.movementX * settings.sensitivity * settings.mouseYaw * Math.PI / 180;
   pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - event.movementY * settings.sensitivity * settings.mousePitch * (settings.invertY ? -1 : 1) * Math.PI / 180));
   commands.look(yaw, pitch, event.timeStamp);
@@ -531,10 +535,17 @@ function updateHUD(target: SpectatorView | null, sample = false) {
   $('speed').textContent = sp.toFixed(decimals); $('takeoff-speed').textContent = pre;
   $('crosshair-speed-now').textContent = sp.toFixed(decimals); $('crosshair-speed-pre').textContent = pre;
   // A watched player's keys are not sent, only their movement.
-  if (target) { $('keys').textContent = '— — — — — —'; return; }
+  if (target) { $('keys').textContent = '— — — — — —'; showStrafeSync(0, 0); return; }
   const input = controls.snapshot(yaw);
+  // Mouse movement arrives between frames, so a turn stays lit briefly instead of flickering.
+  if (sample) showStrafeSync(-1, -1); else showStrafeSync(input.side, performance.now() - mouseTurnAt < MOUSE_TURN_MS ? mouseTurn : 0, input.overlap);
   $('keys').textContent = [input.forward > 0 ? 'W' : '_', input.side < 0 || input.overlap ? 'A' : '_', input.forward < 0 ? 'S' : '_',
     input.side > 0 || input.overlap ? 'D' : '_', input.duck ? 'C' : '_', input.jump || movement.jumpHeld ? 'J' : '_'].join(' ');
+}
+function showStrafeSync(side: number, turn: number, overlap = false) {
+  const el = $('strafe-sync'), sync = strafeSync(side, turn);
+  el.dataset.sync = sync ?? '';
+  el.dataset.keys = overlap ? 'ad' : side < 0 ? 'a' : side > 0 ? 'd' : ''; el.dataset.turn = turn < 0 ? 'left' : turn > 0 ? 'right' : '';
 }
 function view() {
   return { punch: movement.viewPunch, speed: speed(movement.velocity), grounded: movement.grounded, show: settings.viewmodel, leftHand: settings.leftHand };

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { Movement, RULES } from '../src/physics.ts';
-import { mapEntry, mapLanes, blockAt, belowMap, CONCRETE_GAP } from '../src/practice.ts';
+import { mapEntry, mapLanes, blockAt, belowMap, strafeSync, CONCRETE_GAP } from '../src/practice.ts';
 import { soundTiers, jumpSound } from '../src/sound-tiers.ts';
 import type { ImportedMap } from '../src/maps.ts';
 const idle = { forward: 0, side: 0, jump: false, duck: false, walk: false, yaw: 0 };
@@ -56,4 +56,10 @@ test('GOKZ voice tiers use exact thresholds and only one highest-tier clip', () 
     const data = readFileSync(new URL(`../public/audio/source/${sound}.wav`, import.meta.url));
     assert.equal(data.subarray(0, 4).toString(), 'RIFF'); assert.equal(data.subarray(8, 12).toString(), 'WAVE');
   }
+});
+
+test('Strafe sync matches the held key to the mouse direction', () => {
+  assert.equal(strafeSync(1, 1), 'synced'); assert.equal(strafeSync(-1, -1), 'synced');
+  assert.equal(strafeSync(1, -1), 'crossed'); assert.equal(strafeSync(-0.5, 2), 'crossed');
+  assert.equal(strafeSync(0, 1), null); assert.equal(strafeSync(1, 0), null);
 });

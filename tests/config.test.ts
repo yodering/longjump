@@ -81,6 +81,6 @@ test('HUD settings keep the legacy crosshair speed choice and reject invalid val
   assert.equal(normalizeSettings({ crosshairSpeed: true }).hud.speed, 'crosshair');
   assert.equal(normalizeSettings({ crosshairSpeed: false }).hud.speed, 'bottom');
   assert.equal(normalizeSettings({ crosshairSpeed: false, hud: { speed: 'off' } }).hud.speed, 'off');
-  const hud = normalizeSettings({ hud: { speed: 'left', decimals: 3, size: 'xl', color: 'red', offset: 9999, keys: 'no', pb: false } }).hud;
-  assert.deepEqual(hud, { ...normalizeSettings(null).hud, offset: 320, pb: false });
+  const hud = normalizeSettings({ hud: { speed: 'left', decimals: 3, size: 'xl', color: 'red', offset: 9999, keys: 'no', pb: false, strafes: false, strafeOffset: 1 } }).hud;
+  assert.deepEqual(hud, { ...normalizeSettings(null).hud, offset: 320, pb: false, strafes: false, strafeOffset: 24 });
 });
