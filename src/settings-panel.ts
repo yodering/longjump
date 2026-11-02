@@ -13,7 +13,7 @@ const crosshairRanges = { size: ['Length', 0, 20, 0.5], gap: ['Gap', -5, 20, 0.5
 const crosshairMarkup = '<i></i><i></i><i></i><i></i><b></b>';
 const toggles = { 'invert-y': 'invertY', 'auto-bhop': 'autoBhop', 'null-bind': 'nullBind', jumpStats: 'jumpStats', trail: 'trail',
   sound: 'sound', viewmodel: 'viewmodel', leftHand: 'leftHand' } as const;
-const hudToggles = { 'hud-takeoff': 'takeoff', 'hud-keys': 'keys', 'hud-pb': 'pb', 'hud-hints': 'hints', 'hud-menu-hint': 'menuHint' } as const;
+const hudToggles = { 'hud-takeoff': 'takeoff', 'hud-keys': 'keys', 'hud-pb': 'pb', 'hud-hints': 'hints', 'hud-menu-hint': 'menuHint', 'hud-strafes': 'strafes' } as const;
 
 // Markup helpers: one row per setting, grouped into cards. Notes sit under their label.
 const text = (label: string, note?: string, id?: string) => `<span class="setting-text"><span${id ? ` id="${id}-label"` : ''}>${label}</span>${note ? `<small${id ? ` id="${id}-note"` : ''}>${note}</small>` : ''}</span>`;
@@ -70,6 +70,9 @@ export class SettingsPanel {
             ${control('hud-color', 'Color', '<input id="hud-color" type="color"/>')}
             ${slider('hud-offset', 'Distance below crosshair', [24, 320, 4])}
           </div>`)}
+        ${group('Strafe sync', `
+          ${toggle('hud-strafes', 'Strafe keys and mouse', 'Green when the strafe key matches the mouse direction, red when they cross.')}
+          ${slider('hud-strafe-offset', 'Distance above crosshair', [24, 320, 4])}`)}
         ${group('Screen', `
           ${toggle('hud-keys', 'Key display')}
           ${toggle('hud-pb', 'Personal best')}
@@ -127,6 +130,7 @@ export class SettingsPanel {
     this.on('volume', 'input', () => { settings.volume = Number(this.input('volume').value); this.commit(); });
     this.on('hud-color', 'input', () => { settings.hud.color = this.input('hud-color').value; this.commit(); });
     this.on('hud-offset', 'input', () => { settings.hud.offset = Number(this.input('hud-offset').value); this.commit(); });
+    this.on('hud-strafe-offset', 'input', () => { settings.hud.strafeOffset = Number(this.input('hud-strafe-offset').value); this.commit(); });
     this.on('bindings-reset', 'click', () => { settings.bindings = normalizeBindings(null); this.capture = null; this.commit(); this.status('Default binds restored.'); });
     this.on('crosshair-code-form', 'submit', () => {
       const crosshair = decodeCrosshair(this.input('crosshair-code').value);
@@ -227,6 +231,7 @@ export class SettingsPanel {
     this.root.querySelectorAll<HTMLInputElement>('input[name="hud-decimals"], #hud-takeoff').forEach(input => input.disabled = s.hud.speed === 'off');
     this.input('hud-color').value = s.hud.color;
     this.range('hud-offset', s.hud.offset, `${s.hud.offset}px`);
+    this.range('hud-strafe-offset', s.hud.strafeOffset, `${s.hud.strafeOffset}px`); this.input('hud-strafe-offset').disabled = !s.hud.strafes;
     this.input('view-preset').value = Object.entries(viewPresets).find(([, v]) => Object.keys(viewRanges).every(k => v[k as keyof typeof v] === s.view[k as keyof typeof v]))?.[0] ?? 'custom';
     for (const key of Object.keys(viewRanges) as (keyof Settings['view'])[]) this.range(`view-${key}`, s.view[key]);
     for (const key of Object.keys(crosshairRanges) as (keyof typeof crosshairRanges)[]) this.range(`crosshair-${key}`, s.crosshair[key]);
@@ -239,6 +244,7 @@ export class SettingsPanel {
     style.setProperty('--crosshair-dot', s.crosshair.dot ? 'block' : 'none');
     style.setProperty('--hud-speed-size', `var(--size-${{ s: 'm', m: 'l', l: 'xl' }[s.hud.size]})`);
     style.setProperty('--hud-speed-color', s.hud.color); style.setProperty('--hud-speed-offset', `${s.hud.offset}px`);
+    style.setProperty('--hud-strafe-offset', `${s.hud.strafeOffset}px`);
   }
   private async readFile() {
     const input = this.input('config-file'), file = input.files?.[0]; if (!file) return;
