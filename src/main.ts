@@ -1,5 +1,5 @@
 import './style.css';
-import { createIcons, Play, Maximize, Minimize, ArrowLeftRight, X } from 'lucide';
+import { createIcons, X } from 'lucide';
 import { Movement, speed, type Result, type Vec } from './physics';
 import { World } from './world';
 import { maps, loadMap, type MapId, type ImportedMap } from './maps';
@@ -27,8 +27,8 @@ import { loadAnalytics } from './analytics';
 import { PlayGuard } from './play-guard';
 
 // Play needs pointer lock, a keyboard and room for the HUD; tell small or touch screens up front.
-const DEVICE_NOTE = 'Hey! longjump works best on a large display with a keyboard and mouse.';
-const READY_NOTE = matchMedia('(max-width: 699px), (pointer: coarse)').matches ? DEVICE_NOTE : 'Play captures your mouse. Esc releases it.';
+const DEVICE_NOTE = 'Desktop keyboard and mouse recommended.';
+const READY_NOTE = matchMedia('(max-width: 699px), (pointer: coarse)').matches ? DEVICE_NOTE : '';
 function read<T>(key: string, fallback: T): T { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
 const settings = normalizeSettings(read<unknown>('vnl-settings', {}));
 const playContext = () => ({ map: settings.mapId, tick_rate: settings.tickRate, auto_bhop: settings.autoBhop });
@@ -47,51 +47,72 @@ writeRecords();
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <div id="world" aria-label="Three-dimensional long jump practice room"></div>
-  <header class="topbar">
-    <button id="stats-toggle" class="quiet-button" aria-controls="jump-panel" aria-expanded="false"><span id="stats-toggle-label">Show stats</span> <kbd data-bind-label="stats"></kbd></button>
-    <div id="menu-hint" class="quiet-button menu-hint" hidden>Menu <kbd id="menu-key">P</kbd><button id="menu-hint-close" class="menu-hint-close" aria-label="Hide menu hint" title="Hide menu hint"><i data-lucide="x" aria-hidden="true"></i></button></div>
-  </header>
-  <main id="menu" class="menu">
-    <header class="menu-header">
-      <div class="menu-title"><h1>longjump</h1><span class="menu-meta"><b id="menu-map">Loading…</b> · <span id="menu-tick">${settings.tickRate} tick</span></span></div>
-      <nav class="tabs" aria-label="Practice menu"><button data-tab="practice" class="active">Practice</button><button data-tab="maps">Maps</button><button data-tab="settings">Settings</button><button data-tab="session">History <span id="history-count">0</span></button><button data-tab="leaderboard">Leaderboard</button></nav>
-    </header>
-    <div class="menu-content">
-      <section id="practice-tab" class="tab-content">
-        <div class="checkpoint-help"><span><kbd data-bind-label="save"></kbd> Save position</span><span><kbd data-bind-label="return"></kbd> Return</span><span><kbd data-bind-label="reset"></kbd> Reset</span></div>
-        <div class="profile-row"><span>Vanilla</span><button id="tick-toggle">${settings.tickRate} tick <i data-lucide="arrow-left-right" aria-hidden="true"></i></button></div>
-        <section id="room-panel" class="settings-group room-panel"></section>
-      </section>
-      <section id="maps-tab" class="tab-content" hidden>
-        <div class="map-options">${maps.map(m => `<button data-map="${m.id}" aria-pressed="false"><b>${m.name}</b><small>${m.detail}</small><small class="map-playing" data-playing="${m.id}" hidden></small></button>`).join('')}</div>
-        <div id="map-credit" class="map-credit"></div>
-      </section>
-      <section id="settings-tab" class="tab-content" hidden></section>
-      <section id="session-tab" class="tab-content" hidden><div id="personal-bests"></div><div id="history-browser"></div></section>
-      <section id="leaderboard-tab" class="tab-content" hidden></section>
+  <main id="menu" class="menu" data-drawer="">
+    <aside class="title-rail">
+      <header class="title-head">
+        <h1>longjump</h1>
+        <p id="menu-context" class="menu-context"></p>
+      </header>
+      <nav class="title-nav" aria-label="Menu">
+        <button id="start" class="nav-play"><span data-play-label>Play</span><kbd id="start-menu-key" data-bind-label="menu"></kbd></button>
+        <div id="start-note" class="start-note">${READY_NOTE}</div>
+        <hr class="nav-rule" aria-hidden="true"/>
+        <button class="nav-item" data-tab="maps" aria-expanded="false"><span>Maps</span></button>
+        <button class="nav-item" data-tab="rooms" aria-expanded="false"><span>Rooms</span><small id="room-count"></small></button>
+        <button class="nav-item" data-tab="session" aria-expanded="false"><span>History</span><small id="history-count"></small></button>
+        <button class="nav-item" data-tab="leaderboard" aria-expanded="false"><span>Leaderboard</span></button>
+        <button class="nav-item" data-tab="settings" aria-expanded="false"><span>Settings</span></button>
+        <hr class="nav-rule" aria-hidden="true"/>
+        <div class="nav-secondary">
+          <button id="stats-toggle" class="nav-quiet" aria-controls="jump-panel" aria-expanded="false"><span>Stats</span><small id="stats-toggle-label">off</small></button>
+          <button id="start-fullscreen" class="nav-quiet"></button>
+          <button id="identity-chip" class="nav-quiet" hidden></button>
+          <button id="about-button" class="nav-quiet" aria-label="About movement and maps">About</button>
+        </div>
+      </nav>
+      <footer class="menu-footer"><a href="https://twitter.com/yodering" target="_blank" rel="noreferrer">@yodering</a></footer>
+    </aside>
+    <div id="menu-drawer" class="menu-drawer" hidden>
+      <header class="drawer-head">
+        <h2 id="drawer-title"></h2>
+        <button id="drawer-close" class="drawer-close" aria-label="Close panel"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <div class="drawer-body">
+        <section id="maps-tab" class="tab-content" hidden>
+          <div class="map-options">${maps.map(m => `<button data-map="${m.id}" aria-pressed="false"><b>${m.name}</b><span class="map-meta"><small class="map-playing" data-playing="${m.id}" hidden></small><small class="map-detail">${m.detail}</small></span></button>`).join('')}</div>
+          <div class="drawer-rules">
+            <div class="setting-row" role="radiogroup" aria-labelledby="tick-label"><span id="tick-label" class="setting-text">Tick rate</span><div class="segmented">${[64, 128].map(t => `<label><input type="radio" name="tick" value="${t}"${settings.tickRate === t ? ' checked' : ''}/><span>${t}</span></label>`).join('')}</div></div>
+            <div class="setting-row" role="radiogroup" aria-labelledby="bhop-label"><span id="bhop-label" class="setting-text">Bunnyhop</span><div class="segmented"><label><input type="radio" name="mode-bhop" value="manual"${!settings.autoBhop ? ' checked' : ''}/><span>Manual</span></label><label><input type="radio" name="mode-bhop" value="auto"${settings.autoBhop ? ' checked' : ''}/><span>Auto</span></label></div></div>
+          </div>
+          <div id="map-credit" class="map-credit"></div>
+        </section>
+        <section id="rooms-tab" class="tab-content" hidden></section>
+        <section id="session-tab" class="tab-content" hidden><div id="personal-bests"></div><div id="history-browser"></div></section>
+        <section id="leaderboard-tab" class="tab-content" hidden></section>
+        <section id="settings-tab" class="tab-content" hidden></section>
+      </div>
     </div>
-    <div class="menu-actions">
-      <div class="start-row"><button id="start" class="start-button"><i data-lucide="play" aria-hidden="true"></i><span>Play</span></button><button id="start-fullscreen" class="settings-button start-fullscreen"></button></div>
-      <div id="start-note" class="start-note">${READY_NOTE}</div>
-    </div>
-    <footer class="menu-footer"><span>Made by <a href="https://twitter.com/yodering" target="_blank" rel="noreferrer">@yodering</a></span><button id="about-button" aria-label="About movement and maps">About</button></footer>
   </main>
     <div class="corner-stack">
     <section id="leaderboard-prompt" class="leaderboard-prompt" aria-label="Post to the leaderboard" hidden></section>
     <aside id="jump-panel" class="jump-panel" hidden>
       <div class="panel-label">LAST JUMP <span id="result-status">READY</span></div>
       <div class="distance"><span id="distance">—</span><small>UNITS</small></div>
-      <div class="jump-metrics jump-summary"><div><span>PRE SPEED</span><b id="pre-speed">—</b></div><div><span>SYNC</span><b id="sync">—</b></div><div><span>STRAFES</span><b id="strafes">—</b></div></div>
+      <div class="jump-metrics jump-summary"><div><span>PRE</span><b id="pre-speed">—</b></div><div><span>SYNC</span><b id="sync">—</b></div><div><span>STRAFES</span><b id="strafes">—</b></div></div>
       <details id="jump-details" class="jump-details"><summary>Details</summary>
       <div class="jump-metrics"><div><span>DISTANCE</span><b id="exact-distance">—</b></div><div><span>MAX SPEED</span><b id="max-speed">—</b></div><div><span>EDGE</span><b id="edge">—</b></div><div><span>HEIGHT</span><b id="height">—</b></div><div><span>AIR TICKS</span><b id="air-ticks">—</b></div><div><span>OVERLAP</span><b id="overlap">—</b></div><div><span>DEAD AIR</span><b id="dead-air">—</b></div><div><span>WIDTH</span><b id="jump-width">—</b></div></div>
       <canvas id="jump-plot" hidden width="480" height="140" aria-label="Top-down path of the last jump"></canvas>
       <table id="strafe-table" hidden class="strafe-table"><thead><tr><th>#</th><th>KEY</th><th>SYNC</th><th>GAIN</th><th>LOSS</th><th>MAX</th><th>AIR</th><th>WIDTH</th></tr></thead><tbody></tbody></table>
       <div class="pb-row"><span>PERSONAL BEST <small id="pb-tick">${settings.tickRate}T</small></span><strong id="pb">—</strong></div>
-      <div id="last-note" class="last-note">Jump to record stats.</div>
+      <div id="last-note" class="last-note"></div>
       </details>
     </aside>
     </div>
   <div id="hud" hidden>
+    <div class="hud-topbar">
+      <div id="stats-hint" class="hud-hint" data-hint><kbd data-bind-label="stats"></kbd><span>STATS</span></div>
+      <div id="menu-hint" class="hud-hint" hidden><kbd id="menu-key">P</kbd><span>MENU</span></div>
+    </div>
     <div id="crosshair" class="cs-crosshair"><i></i><i></i><i></i><i></i><b></b></div>
     <div id="strafe-sync" class="strafe-sync" aria-hidden="true"><span data-strafe="left">◀</span><span data-strafe="a">A</span><span data-strafe="d">D</span><span data-strafe="right">▶</span></div>
     <div id="crosshair-speed" class="crosshair-speed" aria-hidden="true"><span id="crosshair-speed-now">0.00</span><span id="crosshair-speed-pre"></span></div>
@@ -103,43 +124,45 @@ app.innerHTML = `
   <div id="toast" role="status"></div>
   <dialog id="about" aria-labelledby="about-title">
     <button id="close-about" class="quiet-button">Close <i data-lucide="x" aria-hidden="true"></i></button>
-    <h2 id="about-title">About longjump</h2>
-    <p>With more games making their way to the browser, we wanted to bring vanilla CS:GO long jumping into the mix.</p>
+    <h2 id="about-title">longjump</h2>
+    <p>Vanilla CS:GO longjump in the browser.</p>
     <section class="about-credits" aria-labelledby="map-credits-title">
       <h3 id="map-credits-title">Maps</h3>
       <ul class="credits-list">
-        <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=249758765" target="_blank" rel="noreferrer">longjump_source_go</a><p>Original by AZiRES. CS:GO port by badgec / kernel.</p></li>
-        <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=249444895" target="_blank" rel="noreferrer">kz_longjumps_go</a><p>Draw (CS 1.6), THEBUGUSER (Source), badgec / kernel (CS:GO).</p></li>
-        <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1366794864" target="_blank" rel="noreferrer">kz_baxter</a><p>Samuel. LJ room by xq. Textures by TopHATTwaffle &amp; Saspatoon.</p></li>
+        <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=249758765" target="_blank" rel="noreferrer">longjump_source_go</a> — AZiRES, badgec / kernel</li>
+        <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=249444895" target="_blank" rel="noreferrer">kz_longjumps_go</a> — Draw, THEBUGUSER, badgec / kernel</li>
+        <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1366794864" target="_blank" rel="noreferrer">kz_baxter</a> — Samuel, xq, TopHATTwaffle &amp; Saspatoon</li>
       </ul>
     </section>
     <section class="about-credits" aria-labelledby="movement-credits-title">
-      <h3 id="movement-credits-title">Movement &amp; jump stats</h3>
+      <h3 id="movement-credits-title">References</h3>
       <ul class="credits-list">
-        <li><a href="https://github.com/perilouswithadollarsign/cstrike15_src/tree/f82112a2388b841d72cb62ca48ab1846dfcc11c8" target="_blank" rel="noreferrer">CS:GO movement reference</a><p>Valve's movement, input and collision behavior.</p></li>
-        <li><a href="https://github.com/KZGlobalTeam/gokz/wiki/Modes" target="_blank" rel="noreferrer">GOKZ vanilla settings</a> · <a href="https://github.com/KZGlobalTeam/gokz/blob/c56aa84f0581167bc5a2998e9f631382f67141be/addons/sourcemod/scripting/gokz-jumpstats/jump_tracking.sp" target="_blank" rel="noreferrer">Jump tracking</a><p>References by KZGlobalTeam and GOKZ contributors.</p></li>
-        <li><a href="https://gist.github.com/zer0k-z/808bc8bfc494e0bbb5a423c2b1ca6685" target="_blank" rel="noreferrer">Deadstrafe notes</a> by zer0k-z.</li>
+        <li><a href="https://github.com/perilouswithadollarsign/cstrike15_src/tree/f82112a2388b841d72cb62ca48ab1846dfcc11c8" target="_blank" rel="noreferrer">cstrike15_src</a></li>
+        <li><a href="https://github.com/KZGlobalTeam/gokz/wiki/Modes" target="_blank" rel="noreferrer">GOKZ</a> · <a href="https://github.com/KZGlobalTeam/gokz/blob/c56aa84f0581167bc5a2998e9f631382f67141be/addons/sourcemod/scripting/gokz-jumpstats/jump_tracking.sp" target="_blank" rel="noreferrer">jump_tracking.sp</a></li>
+        <li><a href="https://gist.github.com/zer0k-z/808bc8bfc494e0bbb5a423c2b1ca6685" target="_blank" rel="noreferrer">Deadstrafe notes</a> (zer0k-z)</li>
       </ul>
     </section>
     <section class="about-credits" aria-labelledby="asset-credits-title">
-      <h3 id="asset-credits-title">Assets &amp; interface</h3>
+      <h3 id="asset-credits-title">Assets</h3>
       <ul class="credits-list">
-        <li>Valve: original map materials, knife and arms, player models and animations, and game sounds.</li>
-        <li><a href="https://github.com/KZGlobalTeam/gokz" target="_blank" rel="noreferrer">GOKZ</a>: announcer sounds. <a href="https://github.com/sourcesounds/csgo" target="_blank" rel="noreferrer">sourcesounds/csgo</a>: Valve sound recordings.</li>
-        <li><a href="https://www.graphicalui.com/" target="_blank" rel="noreferrer">Graphical</a>: UI theme. <a href="https://rsms.me/inter/" target="_blank" rel="noreferrer">Inter</a>: typeface. <a href="https://lucide.dev/" target="_blank" rel="noreferrer">Lucide</a>: icons.</li>
+        <li>Valve — map materials, models, animations, sounds</li>
+        <li><a href="https://github.com/KZGlobalTeam/gokz" target="_blank" rel="noreferrer">GOKZ</a> · <a href="https://github.com/sourcesounds/csgo" target="_blank" rel="noreferrer">sourcesounds/csgo</a></li>
+        <li><a href="https://rsms.me/inter/" target="_blank" rel="noreferrer">Inter</a> · <a href="https://lucide.dev/" target="_blank" rel="noreferrer">Lucide</a></li>
       </ul>
     </section>
-    <p class="about-note">An independent project, not affiliated with Valve.</p>
+    <p class="about-note">Not affiliated with Valve.</p>
   </dialog>
 `;
-createIcons({ icons: { Play, Maximize, ArrowLeftRight, X }, attrs: { 'aria-hidden': 'true' } });
+createIcons({ icons: { X }, attrs: { 'aria-hidden': 'true' } });
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const movement = new Movement(CONCRETE_GAP); movement.tickRate = settings.tickRate;
 let world: World;
 let classic: ImportedMap | null = null, loadingMap = false;
 let jumpBlock = 0;
+const setPlayLabel = (text: string) => document.querySelectorAll<HTMLElement>('[data-play-label]').forEach(el => el.textContent = text);
+const setPlayDisabled = (disabled: boolean) => { $<HTMLButtonElement>('start').disabled = disabled; };
 try { world = new World($('world'), CONCRETE_GAP); }
-catch { $('start').setAttribute('disabled', ''); $('start-note').textContent = 'WebGL is unavailable. Enable hardware acceleration and reload.'; throw new Error('WebGL renderer unavailable'); }
+catch { setPlayDisabled(true); $('start-note').textContent = 'WebGL is unavailable. Enable hardware acceleration and reload.'; throw new Error('WebGL renderer unavailable'); }
 const commands = new Commands(settings.bindings);
 const playGuard = new PlayGuard(window, (navigator as Navigator & { keyboard?: { lock: (keys: string[]) => Promise<void>; unlock: () => void } }).keyboard);
 const controls = commands.live;
@@ -168,7 +191,12 @@ function applyPreferences() {
   world.configureDisplay(settings); world.viewmodel.configure(settings.view);
   if (world.viewmodel.team !== settings.team) void world.viewmodel.setTeam(settings.team);
   sounds.enabled = settings.sound; sounds.volume = settings.volume;
-  document.querySelectorAll<HTMLElement>('[data-bind-label]').forEach(el => el.textContent = settings.bindings[el.dataset.bindLabel as Action][0] ? tokenLabel(settings.bindings[el.dataset.bindLabel as Action][0]) : '—');
+  document.querySelectorAll<HTMLInputElement>('input[name="mode-bhop"]').forEach(input => input.checked = input.value === (settings.autoBhop ? 'auto' : 'manual'));
+  document.querySelectorAll<HTMLElement>('[data-bind-label]').forEach(el => {
+    const token = settings.bindings[el.dataset.bindLabel as Action][0];
+    el.textContent = token ? tokenLabel(token) : '—';
+  });
+  $('start-menu-key').hidden = !settings.bindings.menu.length;
   $('menu-key').textContent = settings.bindings.menu[0] ? tokenLabel(settings.bindings.menu[0]) : 'Esc';
   updateStatsPanel(); updateSession();
   if (!settings.trail) world.disposeGroup(world.trail);
@@ -177,6 +205,13 @@ function applyPreferences() {
 }
 const settingsPanel = new SettingsPanel($('settings-tab'), settings, applyPreferences, () => previewHud());
 const identity = new Identity();
+function renderIdentityChip() {
+  const chip = $('identity-chip');
+  chip.hidden = !identity.player;
+  if (identity.player) chip.innerHTML = `<span>Name</span><small>${escapeHtml(identity.player.name)}</small>`;
+}
+identity.onChange(renderIdentityChip);
+renderIdentityChip();
 const leaderboard = new LeaderboardPanel($('leaderboard-tab'), $('leaderboard-prompt'), identity, message => toast(message));
 // Rooms relay poses and announcements only; local movement never waits on them.
 const remote = new RemotePlayers(); world.scene.add(remote.group);
@@ -186,6 +221,7 @@ const room = new RoomClient(identity, import.meta.env.VITE_PHYSICS_VERSION ?? ''
   changed: () => {
     remote.sync(room.players, room.you); if (!room.code) remote.clear();
     if (spectating && (!room.code || !room.players.has(spectating))) spectate(null);
+    $('room-count').textContent = room.connected ? String(room.players.size) : '';
     roomPanel?.render();
   },
   poses: (at, players) => remote.receive(at, players, performance.now()),
@@ -200,7 +236,7 @@ const room = new RoomClient(identity, import.meta.env.VITE_PHYSICS_VERSION ?? ''
   },
   error: message => { roomPanel?.error(message); toast(message); },
 });
-roomPanel = new RoomPanel($('room-panel'), identity, room, () => settings.mapId, {
+roomPanel = new RoomPanel($('rooms-tab'), identity, room, () => settings.mapId, {
   showPlayers: () => settings.showPlayers,
   setShowPlayers: show => { settings.showPlayers = show; applyPreferences(); },
   spectating: () => spectating,
@@ -216,8 +252,9 @@ roomPanel = new RoomPanel($('room-panel'), identity, room, () => settings.mapId,
 applyPreferences();
 function updateStatsPanel() {
   $('jump-panel').hidden = !settings.jumpStats;
-  $('stats-toggle-label').textContent = settings.jumpStats ? 'Hide stats' : 'Show stats';
+  $('stats-toggle-label').textContent = settings.jumpStats ? 'on' : 'off';
   $('stats-toggle').setAttribute('aria-expanded', String(settings.jumpStats));
+  $('stats-toggle').classList.toggle('active', settings.jumpStats);
   $<HTMLInputElement>('jumpStats').checked = settings.jumpStats;
 }
 function toggleStatsPanel() {
@@ -225,13 +262,14 @@ function toggleStatsPanel() {
 }
 function updateSession() {
   const pb = best(); $('pb').textContent = pb ? pb.toFixed(2) : '—'; $('pb-tick').textContent = `${settings.tickRate}T${settings.autoBhop ? ' · AUTO' : ''}`;
+  $('menu-context').textContent = [settings.mapId, `${settings.tickRate} tick`, ...(settings.autoBhop ? ['auto-hop'] : []), ...(pb ? [`${pb.toFixed(2)} pb`] : [])].join(' · ');
   $('info-pb').hidden = !pb || !settings.hud.pb; $('info-pb').textContent = `PB: ${pb.toFixed(2)} · ${settings.tickRate}T${settings.autoBhop ? ' · AUTO' : ''}`;
   layoutHud();
   const currentRecords = records.filter(j => j.mapId === settings.mapId && j.tickRate === settings.tickRate);
   const mode = (j: Entry) => j.autoBhop === undefined ? 'Legacy' : j.autoBhop ? 'Auto-hop' : 'Manual';
   const selected = currentRecords.find(j => j.autoBhop === settings.autoBhop);
   const others = currentRecords.filter(j => j !== selected);
-  const bestMarkup = `<div class="history-best"><div><span>Personal best</span><strong>${selected ? selected.distance.toFixed(2) : '—'}</strong></div><span>${settings.tickRate} tick · ${settings.autoBhop ? 'Auto-hop' : 'Manual'}</span></div>${others.length ? `<details class="history-records"><summary>Other modes</summary>${others.map(j => `<div class="session-entry"><span>${mode(j)}</span><b>${j.distance.toFixed(2)}</b></div>`).join('')}</details>` : ''}`;
+  const bestMarkup = `<div class="history-best"><span class="history-pb-val"><span>PB</span><strong>${selected ? selected.distance.toFixed(2) : '—'}</strong></span><span>${settings.tickRate}T · ${settings.autoBhop ? 'Auto' : 'Manual'}</span></div>${others.length ? `<details class="history-records"><summary>Other modes</summary>${others.map(j => `<div class="session-entry"><span>${mode(j)}</span><b>${j.distance.toFixed(2)}</b></div>`).join('')}</details>` : ''}`;
   $('personal-bests').innerHTML = bestMarkup;
 
 }
@@ -249,7 +287,7 @@ function previewHud() { if (!locked) $('hud').hidden = !hudPreview(); }
 function clearResult() {
   for (const id of ['distance', 'pre-speed', 'max-speed', 'strafes', 'sync', 'edge', 'height', 'air-ticks', 'overlap', 'dead-air', 'jump-width', 'exact-distance']) $(id).textContent = '—';
   $('distance').classList.remove('miss'); $('result-status').textContent = 'READY'; $('result-status').classList.remove('failed');
-  $('last-note').textContent = 'Jump to record stats.'; $('strafe-table').querySelector('tbody')!.replaceChildren(); $('strafe-table').hidden = true;
+  $('last-note').textContent = ''; $('strafe-table').querySelector('tbody')!.replaceChildren(); $('strafe-table').hidden = true;
   drawPath([], false); world.disposeGroup(world.trail);
 }
 function reset(toEntry = false) {
@@ -262,7 +300,7 @@ function reset(toEntry = false) {
 }
 async function changeMap(id: MapId) {
   if (loadingMap) return;
-  loadingMap = true; $<HTMLButtonElement>('start').disabled = true;
+  loadingMap = true; setPlayDisabled(true);
   document.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(b => b.disabled = true);
   $('start-note').textContent = 'Loading map…';
   const previous = settings.mapId;
@@ -276,14 +314,13 @@ async function changeMap(id: MapId) {
     const info = maps.find(m => m.id === id)!;
     document.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.map === id)));
     $('map-credit').innerHTML = `${info.credits}${info.workshop ? ` <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${info.workshop}" target="_blank" rel="noreferrer">WORKSHOP ↗</a>` : ''}`;
-    $('menu-map').textContent = info.name;
-    $('start').querySelector('span')!.textContent = 'Play';
+    setPlayLabel('Play');
     loadingMap = false; reset(true); clearResult(); writeSettings(); updateSession();
     remote.forgetPositions(); room.changeMap(id);
     engagement.configure(playContext()); engagement.mapLoaded();
     $('start-note').textContent = READY_NOTE;
   } catch (error) { console.error(error); settings.mapId = previous; $('start-note').textContent = 'Map could not load. Choose a map to retry.'; }
-  finally { loadingMap = false; $<HTMLButtonElement>('start').disabled = false; document.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(b => b.disabled = false); }
+  finally { loadingMap = false; setPlayDisabled(false); document.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(b => b.disabled = false); }
 }
 function toast(message: string, duration = 2200) { $('toast').textContent = message; $('toast').classList.add('visible'); clearTimeout(toastTimeout); toastTimeout = window.setTimeout(() => $('toast').classList.remove('visible'), duration); }
 function feedLine(markup: string) {
@@ -307,7 +344,7 @@ function showResult(result: Result) {
     physicsVersion: import.meta.env.VITE_PHYSICS_VERSION, mapContentVersion };
   const updatedRecords = saveBest(records, entry);
   if (updatedRecords !== records) { records = updatedRecords; writeRecords(); }
-  $('history-count').textContent = String(Number($('history-count').textContent) + 1);
+  $('history-count').textContent = String((Number($('history-count').textContent) || 0) + 1);
   void archive.append(entry, records);
   if (result.valid) room.jump(result, settings.tickRate, settings.autoBhop);
   const replay = recorder.current();
@@ -357,7 +394,7 @@ function setLocked(value: boolean) {
   if (!value) void roomPanel?.refresh();
   if (value) $<HTMLDetailsElement>('jump-details').open = false;
   document.body.classList.toggle('playing', value);
-  $('start').querySelector('span')!.textContent = started ? 'Resume' : 'Play';
+  setPlayLabel(started ? 'Resume' : 'Play');
 }
 // The browser owns Escape: it always releases the mouse and is never a user
 // gesture, so it cannot capture the mouse again. The Menu bind is an ordinary
@@ -366,7 +403,7 @@ let captured = false;
 function release() { playGuard.setPlaying(false, false); document.exitPointerLock(); }
 const lockFailed = () => {
   const button = started ? 'Resume' : 'Play';
-  $('start-note').textContent = document.hasFocus() ? `Your browser needs a moment after Esc. Click ${button} again.` : `Click ${button} in a focused browser window to capture the mouse.`;
+  $('start-note').textContent = `Click ${button} again.`;
 };
 /** The Menu bind reopens play from the menu, unless the player is typing or binding. */
 function menuBind(token: string) {
@@ -389,14 +426,18 @@ async function enter(full = false) {
 }
 $('start').addEventListener('click', () => void enter());
 $('start-fullscreen').addEventListener('click', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void enter(true); });
-world.renderer.domElement.addEventListener('click', () => { if (started && !locked && $('about').hasAttribute('open') === false) void enter(); });
+world.renderer.domElement.addEventListener('click', () => {
+  if (locked || $('about').hasAttribute('open')) return;
+  if (activeDrawer) { openDrawer(null); return; }
+  if (started) void enter();
+});
 document.addEventListener('pointerlockchange', () => {
   const value = document.pointerLockElement === world.renderer.domElement;
   setLocked(value);
   if (value && !captured) {
     captured = true;
     // Shown on the first capture of every visit, whatever the hint settings are.
-    toast(`Mouse captured · Esc to release${settings.bindings.menu.length ? `\n${bindLabel('menu')} to toggle menu` : ''}`, 4000);
+    toast(`Esc to release${settings.bindings.menu.length ? ` · ${bindLabel('menu')} for menu` : ''}`, 3200);
   }
 });
 document.addEventListener('pointerlockerror', lockFailed);
@@ -418,7 +459,7 @@ function spectate(id: string | null) {
 }
 function cycleSpectate(step: 1 | -1) {
   const targets = remote.targets(), index = spectating ? targets.indexOf(spectating) : -1;
-  if (!targets.length) { if (spectating) spectate(null); toast(room.connected ? 'No one to spectate yet' : 'Join a room to spectate'); return; }
+  if (!targets.length) { if (spectating) spectate(null); toast(room.connected ? 'No players to spectate' : 'Not in a room'); return; }
   spectate(targets[index < 0 ? (step > 0 ? 0 : targets.length - 1) : (index + step + targets.length) % targets.length]);
 }
 function runAction(action: Action | undefined) {
@@ -440,19 +481,20 @@ function runAction(action: Action | undefined) {
       try { localStorage.setItem('vnl-checkpoints', JSON.stringify(savedPositions)); } catch { persisted = false; }
       sounds.play('checkpoint'); toast(persisted ? 'Position saved' : 'Position saved for this session');
     }
-    else { sounds.play('error'); toast('Save a position while standing'); }
+    else { sounds.play('error'); toast('Stand to save'); }
   }
-  if (action === 'return') { if (checkpoint) { reset(); sounds.play('checkpoint'); } else { sounds.play('error'); toast('Save a position first'); } }
+  if (action === 'return') { if (checkpoint) { reset(); sounds.play('checkpoint'); } else { sounds.play('error'); toast('No saved position'); } }
   if (action === 'inspect' || action === 'light' || action === 'heavy') { if (settings.viewmodel) world.viewmodel.play(action); }
   if (action === 'stats') toggleStatsPanel();
 }
 document.addEventListener('keydown', event => {
   if (settingsPanel.captureToken(event.code)) { event.preventDefault(); return; }
   if (event.code === 'Escape') {
-    // Escape only ever releases the mouse; dialogs and binding capture keep it first.
+    // Escape only ever releases the mouse or closes an open menu drawer; dialogs and binding capture keep it first.
     if ($<HTMLDialogElement>('about').open || event.defaultPrevented) return;
     event.preventDefault();
     if (locked && !event.repeat) release();
+    else if (!locked && !event.repeat && activeDrawer) openDrawer(null);
     return;
   }
   if (!event.repeat && menuBind(event.code)) { event.preventDefault(); return; }
@@ -484,24 +526,50 @@ addEventListener('focus', () => { if (!locked) playGuard.setPlaying(false, false
 const fullscreenOffer = () => {
   const button = $('start-fullscreen'), full = !!document.fullscreenElement;
   button.hidden = !document.fullscreenEnabled;
-  button.innerHTML = `<i data-lucide="${full ? 'minimize' : 'maximize'}" aria-hidden="true"></i>${full ? 'Exit fullscreen' : 'Fullscreen'}`;
-  createIcons({ icons: { Maximize, Minimize }, attrs: { 'aria-hidden': 'true' } });
+  button.textContent = full ? 'Exit fullscreen' : 'Fullscreen';
 };
 fullscreenOffer();
 document.addEventListener('fullscreenchange', () => { fullscreenOffer(); void playGuard.capture(locked && !!document.fullscreenElement); });
 document.addEventListener('visibilitychange', () => { engagement.setPlaying(locked && !document.hidden); if (document.hidden) { controls.clear(); if (locked) document.exitPointerLock(); } lastTime = performance.now(); commands.reset(lastTime, yaw, pitch); });
 $('stats-toggle').addEventListener('click', toggleStatsPanel);
-$('menu-hint-close').addEventListener('click', () => { settings.hud.menuHint = false; applyPreferences(); settingsPanel.render(); });
 document.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(button => button.addEventListener('click', () => void changeMap(button.dataset.map as MapId)));
-$('tick-toggle').addEventListener('click', () => { settings.tickRate = settings.tickRate === 128 ? 64 : 128; engagement.configure(playContext()); movement.tickRate = settings.tickRate; reset(); $('menu-tick').textContent = `${settings.tickRate} tick`; $('tick-toggle').innerHTML = `${settings.tickRate} tick <i data-lucide="arrow-left-right" aria-hidden="true"></i>`; createIcons({ icons: { ArrowLeftRight }, attrs: { 'aria-hidden': 'true' } }); writeSettings(); updateSession(); });
+document.querySelectorAll<HTMLInputElement>('input[name=tick]').forEach(input => input.addEventListener('change', () => { settings.tickRate = input.value === '128' ? 128 : 64; engagement.configure(playContext()); movement.tickRate = settings.tickRate; reset(); writeSettings(); updateSession(); }));
+document.querySelectorAll<HTMLInputElement>('input[name="mode-bhop"]').forEach(input => input.addEventListener('change', () => { settings.autoBhop = input.value === 'auto'; applyPreferences(); settingsPanel.render(); }));
 document.querySelectorAll<HTMLButtonElement>('[data-sample]').forEach(button => button.addEventListener('click', async () => { try { await sounds.unlock(); sounds.play(button.dataset.sample as Sound, true); } catch (error) { console.error(error); $('start-note').textContent = 'Sound files could not load.'; } }));
 document.addEventListener('contextmenu', event => { if (locked || !$('settings-tab').hidden) event.preventDefault(); });
 document.addEventListener('auxclick', event => { if (locked) event.preventDefault(); });
 void world.viewmodel.setTeam(settings.team);
-document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.addEventListener('click', () => { settingsPanel.cancelCapture(); settingsPreview = button.dataset.tab === 'settings'; document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === button)); for (const name of ['practice', 'maps', 'settings', 'session', 'leaderboard']) $(`${name}-tab`).hidden = name !== button.dataset.tab; previewHud(); if (button.dataset.tab === 'session') void historyPanel?.refresh(); if (button.dataset.tab === 'leaderboard') void leaderboard.refresh(); }));
+const drawerTitles = { maps: 'Maps', rooms: 'Rooms', session: 'History', leaderboard: 'Leaderboard', settings: 'Settings' } as const;
+type DrawerTab = keyof typeof drawerTitles;
+let activeDrawer: DrawerTab | null = null;
+function openDrawer(tab: DrawerTab | null) {
+  settingsPanel.cancelCapture();
+  activeDrawer = tab;
+  settingsPreview = tab === 'settings';
+  $('menu').dataset.drawer = tab ?? '';
+  $('menu-drawer').hidden = !tab;
+  if (tab) $('drawer-title').textContent = drawerTitles[tab];
+  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b => {
+    const active = b.dataset.tab === tab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-expanded', String(active));
+  });
+  for (const name of Object.keys(drawerTitles) as DrawerTab[]) $(`${name}-tab`).hidden = name !== tab;
+  previewHud();
+  if (tab === 'session') void historyPanel?.refresh();
+  if (tab === 'leaderboard') void leaderboard.refresh();
+}
+document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.addEventListener('click', () => {
+  const tab = button.dataset.tab as DrawerTab;
+  openDrawer(activeDrawer === tab ? null : tab);
+}));
+$('drawer-close').addEventListener('click', () => openDrawer(null));
+$('identity-chip').addEventListener('click', () => openDrawer('leaderboard'));
+// An invite link opens on the room it asks to join.
+if (/[#&]room=/.test(location.hash)) openDrawer('rooms');
 $('about-button').addEventListener('click', () => $<HTMLDialogElement>('about').showModal());
 $('close-about').addEventListener('click', () => $<HTMLDialogElement>('about').close());
-historyPanel = new HistoryPanel($('history-browser'), archive, count => { $('history-count').textContent = String(count); }, () => records, {
+historyPanel = new HistoryPanel($('history-browser'), archive, count => { $('history-count').textContent = count ? String(count) : ''; }, () => records, {
   preferences: () => structuredClone(settings), checkpoints: () => structuredClone(savedPositions),
   bests: imported => { records = readBests([...records, ...imported]); writeRecords(); updateSession(); },
   apply: (preferences, checkpoints, display) => {
@@ -527,7 +595,7 @@ historyPanel = new HistoryPanel($('history-browser'), archive, count => { $('his
   },
 });
 void archive.bests().then(saved => { records = readBests([...records, ...saved]); writeRecords(); updateSession(); }).catch(() => {});
-updateSession(); createIcons({ icons: { ArrowLeftRight }, attrs: { 'aria-hidden': 'true' } });
+updateSession();
 function updateHUD(target: SpectatorView | null, sample = false) {
   // The settings preview shows a typical airborne reading so every speed option is visible.
   const sp = sample ? 250 : speed(target ? target.velocity : movement.velocity), takeoff = sample ? 272.35 : target ? target.takeoff : movement.jump?.preSpeed ?? null;

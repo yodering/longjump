@@ -22,9 +22,9 @@ export class LeaderboardPanel {
   private editing = false;
   private loading = 0;
   constructor(private root: HTMLElement, private prompt: HTMLElement, private identity: Identity, private notify: (message: string) => void) {
-    prompt.innerHTML = `<p data-prompt="summary"></p>${nameForm('prompt', 'Post', 'Not now')}<p class="setting-note leaderboard-prompt-hint">Press Esc to add a name</p><p class="setting-note" data-prompt="status" role="status" aria-live="polite"></p>`;
-    root.innerHTML = `${nameForm('tab', 'Save name', 'Cancel')}
-      <div class="leaderboard-player" data-board="identity" hidden><span>Posting as <b data-board="current"></b></span><button class="settings-button" data-board="rename">Change name</button></div>
+    prompt.innerHTML = `<p data-prompt="summary"></p>${nameForm('prompt', 'Post', 'Skip')}<p class="setting-note leaderboard-prompt-hint">Esc to set name</p><p class="setting-note" data-prompt="status" role="status" aria-live="polite"></p>`;
+    root.innerHTML = `${nameForm('tab', 'Save', 'Cancel')}
+      <div class="leaderboard-player" data-board="identity" hidden><b data-board="current"></b><button class="settings-button" data-board="rename">Rename</button></div>
       <p class="setting-note" data-board="status" role="status" aria-live="polite"></p>
       <div class="history-toolbar"><select data-board="tick" aria-label="Leaderboard tick rate"><option value="all">All tick rates</option><option value="128">128 tick</option><option value="64">64 tick</option></select></div>
       <ol class="leaderboard" data-board="rows"></ol>`;
@@ -51,11 +51,11 @@ export class LeaderboardPanel {
     const naming = !this.player || this.editing, tab = this.form('tab');
     tab.hidden = !naming; this.element('identity').hidden = naming;
     this.field(tab, 'cancel').hidden = !this.player;
-    this.field<HTMLInputElement>(tab, 'name').placeholder = this.player ? this.player.name : 'Choose a name to post manual jumps';
+    this.field<HTMLInputElement>(tab, 'name').placeholder = this.player ? this.player.name : 'Name';
     if (this.player) this.element('current').textContent = this.player.name;
     const waiting = [...this.pending.values()].sort((a, b) => b.result.distance - a.result.distance);
     this.prompt.hidden = !!this.player || this.dismissed || !waiting.length;
-    this.prompt.querySelector('[data-prompt="summary"]')!.textContent = `Add a name to post ${waiting.map(p => `${p.result.distance.toFixed(2)} · ${p.replay.tickRate} tick`).join(' and ')} on the leaderboard?`;
+    this.prompt.querySelector('[data-prompt="summary"]')!.textContent = `Post ${waiting.map(p => `${p.result.distance.toFixed(2)} (${p.replay.tickRate}T)`).join(' & ')}?`;
   }
   private async check() {
     const me = await this.identity.check();
@@ -81,7 +81,7 @@ export class LeaderboardPanel {
     try {
       const { entries } = await api<{ entries: Row[] }>(`leaderboard${tick === 'all' ? '' : `?tick=${tick}`}`);
       if (request !== this.loading) return;
-      list.innerHTML = entries.length ? entries.map(row => this.row(row)).join('') : '<li class="setting-note">No jumps posted yet.</li>';
+      list.innerHTML = entries.length ? entries.map(row => this.row(row)).join('') : '<li class="setting-note">No entries.</li>';
     } catch (error) {
       if (request === this.loading) list.innerHTML = `<li class="setting-note">${escape(error instanceof Error ? error.message : 'Leaderboard unavailable.')}</li>`;
     }

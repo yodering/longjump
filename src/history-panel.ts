@@ -20,25 +20,24 @@ export class HistoryPanel {
   constructor(private root: HTMLElement, private archive: HistoryArchive, private onCount: (count: number) => void,
     private records: () => Entry[], private backup: BackupOptions) {
     root.innerHTML = `<div class="history-toolbar">
-      <input type="search" data-history="search" aria-label="Search jump history" placeholder="Search map or distance"/>
+      <input type="search" data-history="search" aria-label="Search jump history" placeholder="Search"/>
       <button class="settings-button" data-history="filters-toggle" aria-expanded="false" aria-controls="history-filters">Filters</button>
       <button class="settings-button" data-history="backup-toggle" aria-expanded="false" aria-controls="history-backup">Backups</button>
     </div><div id="history-filters" class="history-filters" data-history="filters" hidden>
       <select data-history="map" aria-label="History map"><option value="all">All maps</option>${maps.map(map => `<option value="${map.id}">${map.name}</option>`).join('')}</select>
       <select data-history="tick" aria-label="History tick rate"><option value="all">All tick rates</option><option value="64">64 tick</option><option value="128">128 tick</option></select>
-      <select data-history="status" aria-label="History result"><option value="all">All attempts</option><option value="valid">Valid jumps</option><option value="miss">Misses / invalid</option></select>
-      <select data-history="order" aria-label="History order"><option value="at">Newest first</option><option value="distance">Longest first</option></select>
-      <button class="settings-button" data-history="clear-filters" disabled>Clear filters</button>
+      <select data-history="status" aria-label="History result"><option value="all">All attempts</option><option value="valid">Valid</option><option value="miss">Miss / invalid</option></select>
+      <select data-history="order" aria-label="History order"><option value="at">Newest</option><option value="distance">Longest</option></select>
+      <button class="settings-button" data-history="clear-filters" disabled>Clear</button>
     </div><div id="history-backup" class="history-backup" data-history="backup" hidden>
-    <div class="settings-buttons"><button class="settings-button" data-history="export">Export backup</button><button class="settings-button" data-history="import">Import backup</button></div>
+    <div class="settings-buttons"><button class="settings-button" data-history="export">Export</button><button class="settings-button" data-history="import">Import</button></div>
     <input type="file" accept=".json,application/json" data-history="file" hidden/>
     <div data-history="preview" hidden><p class="setting-note" data-history="summary"></p>
       <label class="toggle-row">Apply preferences <input type="checkbox" data-history="preferences"/></label>
       <label class="toggle-row">Include display settings <input type="checkbox" data-history="display" disabled/></label>
       <label class="toggle-row">Restore saved positions <input type="checkbox" data-history="checkpoints"/></label>
-      <div class="settings-buttons"><button class="settings-button" data-history="confirm">Merge backup</button><button class="settings-button" data-history="cancel">Cancel</button></div>
-    </div><p class="setting-note" data-history="transfer" role="status" aria-live="polite"></p>
-    <p class="setting-note">Export a backup before clearing site data.</p></div>
+      <div class="settings-buttons"><button class="settings-button" data-history="confirm">Merge</button><button class="settings-button" data-history="cancel">Cancel</button></div>
+    </div><p class="setting-note" data-history="transfer" role="status" aria-live="polite"></p></div>
     <p class="setting-note" data-history="storage" role="status" hidden></p>
     <div data-history="entries"></div>
     <div class="history-pages" data-history="pages"><button class="settings-button" data-history="previous">Previous</button><span data-history="page"></span><button class="settings-button" data-history="next">Next</button></div>`;
@@ -87,7 +86,7 @@ export class HistoryPanel {
       const context = `${this.mapName(entry)} · ${entry.tickRate} tick · ${mode(entry)}`;
       const heading = context !== previous ? `<p class="history-group-label">${context}</p>` : '';
       previous = context; return heading + this.row(entry);
-    }).join('') : `<p class="setting-note">${result.total ? 'No matching attempts.' : 'No jumps recorded yet.'}</p>`;
+    }).join('') : `<p class="setting-note">${result.total ? 'No matches.' : 'No jumps yet.'}</p>`;
     this.element('page').textContent = `Page ${this.page + 1}`;
     this.element<HTMLButtonElement>('previous').disabled = !this.page;
     this.element<HTMLButtonElement>('next').disabled = !result.more;
@@ -105,7 +104,7 @@ export class HistoryPanel {
   }
   private storageNote() {
     this.element('storage').hidden = this.archive.durable;
-    this.element('storage').textContent = this.archive.durable ? '' : 'Storage unavailable. New attempts are kept for this session only. Export to save them.';
+    this.element('storage').textContent = this.archive.durable ? '' : 'Storage unavailable — session only.';
   }
   async export() {
     const button = this.element<HTMLButtonElement>('export'); button.disabled = true;
@@ -139,7 +138,7 @@ export class HistoryPanel {
       const counts = await this.archive.importPreview(backup.attempts);
       if (!this.active) return;
       this.pending = backup;
-      this.element('summary').textContent = `${counts.added.toLocaleString()} new attempts, ${counts.duplicates.toLocaleString()} duplicates. Personal bests will merge. Current map and tick rate stay selected.`;
+      this.element('summary').textContent = `${counts.added.toLocaleString()} new, ${counts.duplicates.toLocaleString()} duplicate.`;
       for (const [name, available] of [['preferences', !!backup.preferences], ['checkpoints', !!backup.checkpoints.length]] as const) {
         this.element<HTMLInputElement>(name).disabled = !available; this.element<HTMLInputElement>(name).checked = false;
       }

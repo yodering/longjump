@@ -7,8 +7,8 @@ import { soundTiers } from './sound-tiers.ts';
 
 export const settingsPages = { general: 'General', controls: 'Controls', hud: 'HUD', crosshair: 'Crosshair', viewmodel: 'Viewmodel' } as const;
 export type SettingsPage = keyof typeof settingsPages;
-const labels = { fov: 'Viewmodel FOV', x: 'Horizontal offset', y: 'Forward offset', z: 'Vertical offset',
-  bobLower: 'Running lower', bobLat: 'Side bob', bobVert: 'Vertical bob', bobCycle: 'Bob cycle' };
+const labels = { fov: 'FOV', x: 'X', y: 'Y', z: 'Z',
+  bobLower: 'Lower', bobLat: 'Side bob', bobVert: 'Vertical bob', bobCycle: 'Bob cycle' };
 const crosshairRanges = { size: ['Length', 0, 20, 0.5], gap: ['Gap', -5, 20, 0.5], thickness: ['Thickness', 0.5, 5, 0.5], alpha: ['Opacity', 0, 1, 0.05] } as const;
 const crosshairMarkup = '<i></i><i></i><i></i><i></i><b></b>';
 const toggles = { 'invert-y': 'invertY', 'auto-bhop': 'autoBhop', 'null-bind': 'nullBind', jumpStats: 'jumpStats', trail: 'trail',
@@ -29,57 +29,57 @@ export class SettingsPanel {
   page: SettingsPage = 'controls';
   constructor(private root: HTMLElement, private settings: Settings, private changed: () => void, private paged: (page: SettingsPage) => void = () => {}) {
     root.innerHTML = `
-      <nav class="settings-nav" aria-label="Settings sections">${Object.entries(settingsPages).map(([id, name]) => `<button data-page="${id}" aria-pressed="false">${name}</button>`).join('')}</nav>
+      <div class="settings-shell">
+        <nav class="settings-nav" aria-label="Settings sections">${Object.entries(settingsPages).map(([id, name]) => `<button data-page="${id}" aria-pressed="false">${name}</button>`).join('')}</nav>
+        <div class="settings-body">
       <div data-settings-page="general">
         ${group('Display', `
           ${choice('appearance', 'Theme', { dark: 'Dark', light: 'Light' })}
-          ${control('resolution', 'Render resolution', `<select id="resolution">${Object.entries(resolutions).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select>`, '90° FOV at 4:3, matching CS:GO.')}
+          ${control('resolution', 'Resolution', `<select id="resolution">${Object.entries(resolutions).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select>`)}
           ${choice('scaling', 'Scaling', { stretch: 'Stretched', fit: 'Black bars' })}`)}
         ${group('Audio', `
           ${toggle('sound', 'KZ sounds')}
           ${slider('volume', 'Volume', [0, 1, 0.05])}
-          <details class="sound-samples"><summary>Sound samples</summary><div>${soundTiers.map(t => `<button data-sample="${t.name}">${t.label} <small>${t.distance}+</small></button>`).join('')}<button data-sample="checkpoint">Checkpoint beep</button><button data-sample="error">Error beep</button></div><p class="setting-note">Practice long-jump thresholds.</p></details>`)}
-        ${group('Import / export', `
-          <p class="setting-note">Import your CS:GO .cfg for supported movement binds, sensitivity, viewmodel and static crosshair settings. Other commands are listed and skipped.</p>
-          <div class="settings-buttons"><button id="import-config" class="settings-button">Import config / profile</button><button id="export-config" class="settings-button">Export .cfg</button><button id="export-profile" class="settings-button">Export profile</button></div>
+          <details class="sound-samples"><summary>Sound samples</summary><div>${soundTiers.map(t => `<button data-sample="${t.name}">${t.label} <small>${t.distance}+</small></button>`).join('')}<button data-sample="checkpoint">Checkpoint</button><button data-sample="error">Error</button></div></details>`)}
+        ${group('Config', `
+          <div class="settings-buttons"><button id="import-config" class="settings-button">Import .cfg / profile</button><button id="export-config" class="settings-button">Export .cfg</button><button id="export-profile" class="settings-button">Export profile</button></div>
           <input id="config-file" type="file" accept=".cfg,.json,.txt" hidden/>
           <p id="config-status" role="status" class="setting-note"></p>
           <details id="config-report" hidden><summary>Import details</summary><pre id="config-report-text"></pre></details>
-          <div id="config-apply-row" class="settings-buttons" hidden><button id="config-apply" class="settings-button">Apply imported settings</button><button id="config-cancel" class="settings-button">Cancel</button></div>`, ' id="config-group"')}
+          <div id="config-apply-row" class="settings-buttons" hidden><button id="config-apply" class="settings-button">Apply</button><button id="config-cancel" class="settings-button">Cancel</button></div>`, ' id="config-group"')}
       </div>
       <div data-settings-page="controls">
         ${group('Mouse', `
           ${control('sensitivity', 'Sensitivity', '<input id="sensitivity" type="number" min="0.01" max="20" step="0.01" inputmode="decimal"/>', '')}
-          ${toggle('invert-y', 'Invert mouse Y')}`)}
+          ${toggle('invert-y', 'Invert Y')}`)}
         ${group('Movement', `
-          ${toggle('auto-bhop', 'Auto bunnyhop', 'Hold jump to hop again on landing.')}
-          ${toggle('null-bind', 'Null binds', 'The newest strafe key wins: pressing A while holding D moves left, and releasing A resumes D.')}`)}
+          ${toggle('auto-bhop', 'Auto bunnyhop')}
+          ${toggle('null-bind', 'Null binds')}`)}
         ${group('Binds', `
           <div id="binding-list"></div>
-          <p id="binding-status" role="status" class="setting-note">Select + to add a bind, then press a key, mouse button or scroll. Esc cancels.</p>
-          <p class="setting-note">LJ bind: jump + duck, release forward/back. Release the bind to stand, then duck again before landing.</p>
-          <div class="settings-buttons"><button id="bindings-reset" class="settings-button">Restore default binds</button></div>`)}
+          <p id="binding-status" role="status" class="setting-note"></p>
+          <div class="settings-buttons"><button id="bindings-reset" class="settings-button">Reset binds</button></div>`)}
       </div>
       <div data-settings-page="hud">
         ${group('Speed', `
           ${choice('hud-speed', 'Position', speedPlacements)}
-          ${toggle('hud-takeoff', 'Takeoff speed', 'Shown in parentheses while airborne.')}
+          ${toggle('hud-takeoff', 'Takeoff speed')}
           ${choice('hud-decimals', 'Decimals', { 0: '0', 1: '1', 2: '2' })}
           <div id="crosshair-speed-options">
             ${choice('hud-size', 'Size', speedSizes)}
             ${control('hud-color', 'Color', '<input id="hud-color" type="color"/>')}
-            ${slider('hud-offset', 'Distance below crosshair', [24, 320, 4])}
+            ${slider('hud-offset', 'Offset', [24, 320, 4])}
           </div>`)}
         ${group('Strafe sync', `
-          ${toggle('hud-strafes', 'Strafe keys and mouse', 'Green when the strafe key matches the mouse direction, red when they cross.')}
-          ${slider('hud-strafe-offset', 'Distance above crosshair', [24, 320, 4])}`)}
+          ${toggle('hud-strafes', 'Enabled')}
+          ${slider('hud-strafe-offset', 'Offset', [24, 320, 4])}`)}
         ${group('Screen', `
-          ${toggle('hud-keys', 'Key display')}
+          ${toggle('hud-keys', 'Keys')}
           ${toggle('hud-pb', 'Personal best')}
-          ${toggle('hud-hints', 'Control hints', 'Reset, save and return keys in the corner.')}
-          ${toggle('hud-menu-hint', 'Menu hint', 'Menu key in the top right.')}
-          ${toggle('jumpStats', 'Jump stats panel')}
-          ${toggle('trail', 'Last-jump trail')}`)}
+          ${toggle('hud-hints', 'Control hints')}
+          ${toggle('hud-menu-hint', 'Menu hint')}
+          ${toggle('jumpStats', 'Jump stats')}
+          ${toggle('trail', 'Jump trail')}`)}
       </div>
       <div data-settings-page="crosshair">
         <div class="crosshair-preview"><div class="cs-crosshair">${crosshairMarkup}</div></div>
@@ -87,9 +87,9 @@ export class SettingsPanel {
           <form id="crosshair-code-form" class="history-toolbar">
             <input id="crosshair-code" aria-label="Crosshair share code" placeholder="CSGO-…" autocomplete="off" spellcheck="false" maxlength="40"/>
             <button class="settings-button">Apply</button>
-            <button type="button" id="crosshair-code-copy" class="settings-button">Copy mine</button>
+            <button type="button" id="crosshair-code-copy" class="settings-button">Copy</button>
           </form>
-          <p id="crosshair-code-status" role="status" class="setting-note">Paste a CS:GO crosshair code, or copy yours.</p>`)}
+          <p id="crosshair-code-status" role="status" class="setting-note"></p>`)}
         ${group('Style', `
           ${control('crosshair-color', 'Color', '<input id="crosshair-color" type="color"/>')}
           ${Object.entries(crosshairRanges).map(([id, [label, ...range]]) => slider(`crosshair-${id}`, label, range, `data-crosshair="${id}"`)).join('')}
@@ -98,12 +98,14 @@ export class SettingsPanel {
       </div>
       <div data-settings-page="viewmodel">
         ${group('Knife', `
-          ${toggle('viewmodel', 'Show viewmodel')}
-          ${choice('team', 'Knife', { ct: 'CT default', t: 'T default' })}
+          ${toggle('viewmodel', 'Enabled')}
+          ${choice('team', 'Model', { ct: 'CT', t: 'T' })}
           ${toggle('leftHand', 'Left-handed')}`)}
         ${group('Position', `
           ${control('view-preset', 'Preset', '<select id="view-preset"><option value="custom">Custom</option><option value="desktop">Desktop</option><option value="couch">Couch</option><option value="classic">Classic</option></select>')}
           ${Object.entries(viewRanges).map(([id, range]) => slider(`view-${id}`, labels[id as keyof typeof labels], range, `data-view="${id}"`)).join('')}`)}
+      </div>
+        </div>
       </div>
     `;
     root.querySelectorAll<HTMLButtonElement>('[data-page]').forEach(button => button.addEventListener('click', () => {
@@ -182,9 +184,9 @@ export class SettingsPanel {
   captureToken(token: string) {
     if (!this.capture) return false;
     if (token === 'Escape') { this.cancelCapture(); return true; }
-    if (!validToken(token)) { this.status('That key is reserved or unsupported. Choose another key, or Esc to cancel.'); return true; }
+    if (!validToken(token)) { this.status('Key unavailable.'); return true; }
     const action = this.capture;
-    if (this.settings.bindings[action].length >= 8 && !this.settings.bindings[action].includes(token)) { this.status('Remove a bind before adding another.'); return true; }
+    if (this.settings.bindings[action].length >= 8 && !this.settings.bindings[action].includes(token)) { this.status('Max 8 binds.'); return true; }
     const previous = assignBinding(this.settings.bindings, action, token); this.capture = null;
     this.commit(); this.status(`${tokenLabel(token)} bound to ${actions[action]}.${previous && previous !== action ? ` Removed from ${actions[previous]}.` : ''}`);
     return true;
@@ -211,7 +213,7 @@ export class SettingsPanel {
       }
       add.title = `Add binding for ${actions[action]}`;
       add.setAttribute('aria-label', `Add binding for ${actions[action]}`);
-      add.addEventListener('click', () => { this.capture = action; this.renderBindings(); this.status(`Press a key, mouse button or scroll for ${actions[action]}. Esc cancels.`); });
+      add.addEventListener('click', () => { this.capture = action; this.renderBindings(); this.status(`Press key for ${actions[action]} (Esc cancels)`); });
       binds.append(add); row.append(binds); list.append(row);
     }
   }
@@ -223,7 +225,10 @@ export class SettingsPanel {
     this.radio('hud-speed', s.hud.speed); this.radio('hud-size', s.hud.size); this.radio('hud-decimals', s.hud.decimals);
     this.input('resolution').value = s.resolution;
     if (document.activeElement !== this.input('sensitivity')) this.input('sensitivity').value = String(s.sensitivity);
-    this.root.querySelector('#sensitivity-note')!.textContent = `Sensitivity × ${s.mouseYaw}° horizontally / ${s.mousePitch}° vertically per pixel.`;
+    const sensNote = this.root.querySelector<HTMLElement>('#sensitivity-note')!;
+    const customRatio = s.mouseYaw !== 0.022 || s.mousePitch !== 0.022;
+    sensNote.textContent = customRatio ? `m_yaw ${s.mouseYaw} · m_pitch ${s.mousePitch}` : '';
+    sensNote.hidden = !customRatio;
     this.range('volume', s.volume, `${Math.round(s.volume * 100)}%`);
     // Options that only shape the readout under the crosshair are disabled when it is not shown there.
     const underCrosshair = s.hud.speed === 'crosshair' || s.hud.speed === 'both';
@@ -259,7 +264,7 @@ export class SettingsPanel {
           applied: ['VNL profile: binds, display, viewmodel, crosshair, HUD and preferences (current room and tick rate retained)'], ignored: [] };
       } else report = importConfig(text, this.settings);
       this.pending = report.applied.length ? report.settings : null;
-      this.root.querySelector('#config-status')!.textContent = `${report.applied.length} supported commands, ${report.ignored.length} skipped. ${this.pending ? 'Review the details, then Apply.' : 'No supported settings found.'}`;
+      this.root.querySelector('#config-status')!.textContent = this.pending ? `${report.applied.length} applied, ${report.ignored.length} skipped.` : 'No supported commands.';
       this.root.querySelector<HTMLElement>('#config-report')!.hidden = false;
       this.root.querySelector('#config-report-text')!.textContent = `Supported:\n${report.applied.join('\n') || 'None'}\n\nSkipped:\n${report.ignored.join('\n') || 'None'}`;
       this.root.querySelector<HTMLElement>('#config-apply-row')!.hidden = !this.pending;

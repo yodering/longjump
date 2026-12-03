@@ -6,7 +6,7 @@ import { ROOM_SIZE, type RoomClient } from './room';
 type Viewing = { showPlayers(): boolean; setShowPlayers(show: boolean): void; spectating(): string | null; spectate(id: string | null): void;
   autoJoin(): boolean; setAutoJoin(on: boolean): void; counts(counts: Record<string, number>): void };
 
-// Practice-tab controls for rooms: join the map's public room, create a private one, join from an invite link,
+// The Rooms tab: join the map's public room, create a private one, join from an invite link,
 // copy the link, see who's here, spectate them, hide their models and leave. Joining needs a name first.
 // Named players join a busy public room on load until they leave one.
 const REFRESH_MS = 15_000;
@@ -20,17 +20,17 @@ export class RoomPanel {
   private refreshedAt = -Infinity;
   private loaded = false;
   constructor(private root: HTMLElement, private identity: Identity, private room: RoomClient, private mapId: () => string, private viewing: Viewing) {
-    root.innerHTML = `<h3>Play with others</h3><div class="settings-card room-card">
+    root.innerHTML = `<div class="settings-card room-card">
       <div class="setting-row" data-room="head"><span class="setting-text"><span data-room="title"></span><small data-room="detail"></small></span>
         <div class="settings-buttons"><button class="settings-button" data-room="copy">Copy link</button><button class="settings-button" data-room="leave"></button></div></div>
       <div class="setting-row" data-room="public-row"><span class="setting-text"><span>Public room</span><small data-room="public-note"></small></span>
         <button class="settings-button" data-room="public" aria-label="Join public room">Join</button></div>
-      <div class="setting-row" data-room="create-row"><span class="setting-text"><span>Private room</span><small>Invite friends with a link</small></span>
+      <div class="setting-row" data-room="create-row"><span class="setting-text"><span>Private room</span></span>
         <button class="settings-button" data-room="create" aria-label="Create private room">Create</button></div>
-      <div class="room-naming" data-room="naming"><span class="setting-text"><span data-room="naming-title"></span><small>Other players and the leaderboard show this name.</small></span>
+      <div class="room-naming" data-room="naming"><span class="setting-text"><span data-room="naming-title"></span></span>
         ${nameForm('room', 'Join', 'Cancel')}</div>
       <ul class="room-players" data-room="players" aria-label="Players in this room"></ul>
-      <label class="setting-row" data-room="options"><span class="setting-text"><span>Show other players</span></span><input class="switch" type="checkbox" role="switch" data-room="show"/></label>
+      <label class="setting-row" data-room="options"><span class="setting-text"><span>Other players</span></span><input class="switch" type="checkbox" role="switch" data-room="show"/></label>
       <p class="setting-note" data-room="status" role="status" aria-live="polite"></p></div>`;
     this.element<HTMLInputElement>('show').addEventListener('change', () => this.viewing.setShowPlayers(this.element<HTMLInputElement>('show').checked));
     this.element('players').addEventListener('click', event => {
@@ -102,14 +102,15 @@ export class RoomPanel {
     this.element('head').hidden = !busy;
     this.element('title').textContent = open ? (r.publicMap ? 'Public room' : 'Private room')
       : r.status === 'retrying' ? 'Reconnecting…' : r.publicMap ? 'Joining public room…' : 'Joining room…';
-    this.element('detail').textContent = open ? `${r.publicMap ? '' : `Code ${r.code} · `}${r.players.size} of ${ROOM_SIZE} players` : '';
+    this.element('detail').textContent = open ? `${r.publicMap ? '' : `${r.code} · `}${r.players.size}/${ROOM_SIZE}` : '';
     this.element('detail').hidden = !open;
     this.element('leave').textContent = open ? 'Leave' : 'Cancel';
     this.element('copy').hidden = !open || !!r.publicMap;
     this.element('public-row').hidden = this.element('create-row').hidden = busy || naming;
-    this.element('public-note').innerHTML = playing ? `<span class="live-dot" aria-hidden="true"></span>${playing} playing on this map` : 'Anyone on this map can join';
+    this.element('public-note').hidden = !playing;
+    this.element('public-note').innerHTML = `<span class="live-dot" aria-hidden="true"></span>${playing} playing`;
     this.element('naming').hidden = !naming;
-    this.element('naming-title').textContent = this.invite ? `Join room ${this.invite}` : 'Choose a name';
+    this.element('naming-title').textContent = this.invite ? `Room ${this.invite}` : 'Name';
     this.field(this.form(), 'save').textContent = this.invite || this.joiningPublic ? 'Join' : 'Create';
     this.element('status').textContent = this.message; this.element('status').hidden = !this.message;
     const watching = this.viewing.spectating();
