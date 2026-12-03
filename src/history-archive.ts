@@ -17,13 +17,22 @@ function completed(transaction: IDBTransaction) {
   });
 }
 
+function uuid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const hex = [...b].map(n => n.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 // One asynchronous write per attempt. History pages read only the rows they need.
 export class HistoryArchive {
   private database: Promise<IDBDatabase | null>;
   private writes: Promise<void> = Promise.resolve();
   private memory: SavedEntry[];
   durable = true;
-  sourceId = crypto.randomUUID() as string;
+  sourceId = uuid();
   constructor(legacy: Entry[], factory: IDBFactory | undefined = globalThis.indexedDB, name = 'longjump-history') {
     this.memory = readHistory(legacy).map((entry, index) => ({ ...entry, at: Number.isFinite(entry.at) ? entry.at : 0, id: `legacy:${this.sourceId}:${index}` }));
     this.database = this.open(factory, name, this.memory.slice()).catch(() => { this.durable = false; return null; });
@@ -127,7 +136,7 @@ export class HistoryArchive {
     return operation;
   }
   append(entry: Entry, bests?: Entry[]) {
-    const saved = { ...entry, id: crypto.randomUUID() };
+    const saved = { ...entry, id: uuid() };
     this.memory.unshift(saved);
     this.writes = this.writes.then(async () => {
       const db = await this.database;
